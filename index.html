@@ -1,0 +1,129 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Enhanced Flappy Bird - Premium Pipes</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#6ec6ff;font-family:Arial,sans-serif}
+canvas{display:block}
+#musicBtn{
+ position:fixed;top:12px;right:12px;z-index:10;
+ padding:8px 14px;border-radius:20px;border:none;
+ background:rgba(0,0,0,.55);color:#fff;font-size:14px
+}
+</style>
+</head>
+<body>
+<button id="musicBtn">Music: ON</button>
+<canvas id="game"></canvas>
+
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight}
+addEventListener('resize',resize);resize();
+
+/* MUSIC */
+const bgMusic=new Audio('https://cdn.pixabay.com/audio/2022/03/15/audio_5b56d7f83d.mp3');
+bgMusic.loop=true;let musicOn=true;bgMusic.play().catch(()=>{});
+musicBtn.onclick=()=>{musicOn=!musicOn;musicBtn.textContent='Music: '+(musicOn?'ON':'OFF');musicOn?bgMusic.play():bgMusic.pause()};
+
+/* GAME STATE */
+let score=0,highScore=0,frames=0;
+let gameState='start';
+const gravity=0.45,gap=180,speed=3.2;
+
+/* BACKGROUND */
+function drawBackground(){
+ const g=ctx.createLinearGradient(0,0,0,canvas.height);
+ g.addColorStop(0,'#7fd8ff');g.addColorStop(1,'#c7f0ff');
+ ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
+ for(let i=0;i<6;i++){
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  ctx.beginPath();ctx.arc((frames*0.2+i*350)%canvas.width,80+i*50,30,0,Math.PI*2);ctx.fill();
+ }
+}
+
+/* BIRD */
+const bird={x:150,y:canvas.height/2,r:16,vy:0,
+ draw(){ctx.save();ctx.translate(this.x,this.y);
+ ctx.rotate(Math.min(Math.max(this.vy/10,-0.6),0.6));
+ ctx.fillStyle='#ffdd55';ctx.beginPath();ctx.ellipse(0,0,20,16,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#c9a000';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#000';ctx.beginPath();ctx.arc(6,-5,3.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ff8800';ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(28,5);ctx.lineTo(16,10);ctx.fill();
+ const w=Math.sin(frames/4)*7;
+ ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.ellipse(-5,4+w/3,12,6,-0.5,0,Math.PI*2);ctx.fill();
+ ctx.restore();},
+ update(){if(gameState!=='play')return;
+ this.vy+=gravity;this.y+=this.vy;
+ if(this.y+this.r>canvas.height||this.y-this.r<0)endGame();},
+ flap(){if(gameState==='start'){gameState='play'} if(gameState==='over'){resetGame();gameState='play'} this.vy=-8}}
+
+/* PIPES - Wide Rounded with Gradient Depth */
+const pipes=[];
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+ ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+ ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+ ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+ ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath()}
+
+function drawPipe(x,top){
+ const w=90;
+ const g=ctx.createLinearGradient(x,0,x+w,0);
+ g.addColorStop(0,'#1db75c');g.addColorStop(.5,'#3fe08a');g.addColorStop(1,'#1db75c');
+ ctx.fillStyle=g;roundRect(x,0,w,top,18);ctx.fill();
+ roundRect(x,top+gap,w,canvas.height-(top+gap),18);ctx.fill();
+ // pipe caps
+ ctx.fillStyle='#0c7b40';roundRect(x-6,top-20,w+12,20,12);ctx.fill();
+ roundRect(x-6,top+gap,w+12,20,12);ctx.fill();
+}
+
+function addPipe(){pipes.push({x:canvas.width,y:Math.random()*(canvas.height-gap-280)+140,passed:false})}
+
+function resetGame(){pipes.length=0;score=0;bird.y=canvas.height/2;bird.vy=0}
+function endGame(){gameState='over';highScore=Math.max(highScore,score)}
+
+/* UI SCREENS */
+function drawStartScreen(){
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#fff';ctx.font='bold 48px Arial';ctx.textAlign='center';
+ ctx.fillText('FLAPPY BIRD',canvas.width/2,canvas.height/2-50);
+ ctx.font='24px Arial';ctx.fillText('Tap / Click / Space to Start',canvas.width/2,canvas.height/2+20);
+}
+
+function drawScoreBoard(){
+ ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#fff';ctx.textAlign='center';
+ ctx.font='bold 42px Arial';ctx.fillText('GAME OVER',canvas.width/2,canvas.height/2-90);
+ ctx.font='28px Arial';ctx.fillText('Score: '+score,canvas.width/2,canvas.height/2-20);
+ ctx.fillText('Best: '+highScore,canvas.width/2,canvas.height/2+30);
+ ctx.fillText('Press Space / Tap to Restart',canvas.width/2,canvas.height/2+90);
+}
+
+/* LOOP */
+function loop(){frames++;drawBackground();
+ if(gameState==='play'){
+  bird.update();if(frames%90===0)addPipe();
+  pipes.forEach(p=>{p.x-=speed;drawPipe(p.x,p.y);
+   if(bird.x+bird.r>p.x&&bird.x-bird.r<p.x+90&&(bird.y-bird.r<p.y||bird.y+bird.r>p.y+gap))endGame();
+   if(!p.passed&&p.x+90<bird.x){score++;p.passed=true}});
+  if(pipes[0]&&pipes[0].x<-180)pipes.shift();
+ }
+ bird.draw();
+ ctx.fillStyle='#fff';ctx.font='bold 36px Arial';ctx.textAlign='center';
+ ctx.shadowColor='#000';ctx.shadowBlur=6;ctx.fillText(score,canvas.width/2,60);ctx.shadowBlur=0;
+ if(gameState==='start')drawStartScreen();
+ if(gameState==='over')drawScoreBoard();
+ requestAnimationFrame(loop)}
+loop();
+
+/* CONTROLS */
+addEventListener('click',()=>bird.flap());
+addEventListener('touchstart',e=>{e.preventDefault();bird.flap()},{passive:false});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();bird.flap()}});
+</script>
+</body>
+</html>
